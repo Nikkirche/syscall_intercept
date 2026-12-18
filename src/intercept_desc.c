@@ -361,17 +361,6 @@ find_jumps_in_section_rela(struct intercept_desc *desc, Elf64_Shdr *section,
 }
 
 /*
- * has_pow2_count
- * Checks if the positive number of patches in a struct intercept_desc
- * is a power of two or not.
- */
-static bool
-has_pow2_count(const struct intercept_desc *desc)
-{
-	return (desc->count & (desc->count - 1)) == 0;
-}
-
-/*
  * add_new_patch
  * Acquires a new patch entry, and allocates memory for it if
  * needed.
@@ -379,17 +368,13 @@ has_pow2_count(const struct intercept_desc *desc)
 static struct patch_desc *
 add_new_patch(struct intercept_desc *desc)
 {
-	if (desc->count == 0) {
-
-		/* initial allocation */
+	if (desc->capacity == 0) {
 		desc->items = xmmap_anon(sizeof(desc->items[0]));
-
-	} else if (has_pow2_count(desc)) {
-
-		/* if count is a power of two, double the allocate space */
-		size_t size = desc->count * sizeof(desc->items[0]);
-
+		desc->capacity = 1;
+	} else if (desc->count == desc->capacity) {
+		size_t size = desc->capacity * sizeof(desc->items[0]);
 		desc->items = xmremap(desc->items, size, 2 * size);
+		desc->capacity *= 2;
 	}
 
 	return &(desc->items[desc->count++]);
@@ -673,6 +658,7 @@ find_syscalls(struct intercept_desc *desc)
 	    (uintptr_t)desc->base_addr);
 
 	desc->count = 0;
+	desc->capacity = 0;
 
 	int fd = open_orig_file(desc);
 
@@ -701,6 +687,8 @@ find_syscalls(struct intercept_desc *desc)
 void
 intercept_desc_destroy(struct intercept_desc *desc)
 {
+	if (desc->capacity != 0)
+		xmunmap(desc->items, desc->capacity * sizeof(desc->items[0]));
 	xmunmap(desc->jump_table, jump_table_size(desc));
 	xmunmap(desc->nop_table,
 	    desc->max_nop_count * sizeof(desc->nop_table[0]));

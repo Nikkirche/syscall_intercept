@@ -167,6 +167,7 @@ struct intercept_desc {
 
 	struct patch_desc *items;
 	unsigned count;
+	size_t capacity;
 	unsigned char *jump_table;
 
 	size_t nop_count;

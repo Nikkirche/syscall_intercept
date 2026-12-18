@@ -487,12 +487,12 @@ create_patch_wrappers(struct intercept_desc *desc, unsigned char **dst)
  */
 extern unsigned char intercept_asm_wrapper_tmpl[];
 extern unsigned char intercept_asm_wrapper_tmpl_end;
-extern unsigned char intercept_asm_wrapper_patch_desc_addr;
+extern unsigned char intercept_asm_wrapper_syscall_addr;
 extern unsigned char intercept_asm_wrapper_wrapper_level1_addr;
 extern unsigned char intercept_wrapper;
 
 size_t asm_wrapper_tmpl_size;
-static ptrdiff_t o_patch_desc_addr;
+static ptrdiff_t o_syscall_addr;
 static ptrdiff_t o_wrapper_level1_addr;
 
 bool intercept_routine_must_save_ymm;
@@ -508,16 +508,16 @@ init_patcher(void)
 	unsigned char *begin = &intercept_asm_wrapper_tmpl[0];
 
 	assert(&intercept_asm_wrapper_tmpl_end > begin);
-	assert(&intercept_asm_wrapper_patch_desc_addr > begin);
+	assert(&intercept_asm_wrapper_syscall_addr > begin);
 	assert(&intercept_asm_wrapper_wrapper_level1_addr > begin);
-	assert(&intercept_asm_wrapper_patch_desc_addr <
+	assert(&intercept_asm_wrapper_syscall_addr <
 		&intercept_asm_wrapper_tmpl_end);
 	assert(&intercept_asm_wrapper_wrapper_level1_addr <
 		&intercept_asm_wrapper_tmpl_end);
 
 	asm_wrapper_tmpl_size =
 		(size_t)(&intercept_asm_wrapper_tmpl_end - begin);
-	o_patch_desc_addr = &intercept_asm_wrapper_patch_desc_addr - begin;
+	o_syscall_addr = &intercept_asm_wrapper_syscall_addr - begin;
 	o_wrapper_level1_addr =
 		&intercept_asm_wrapper_wrapper_level1_addr - begin;
 
@@ -612,7 +612,8 @@ create_wrapper(struct patch_desc *patch, unsigned char **dst)
 	}
 
 	memcpy(*dst, intercept_asm_wrapper_tmpl, asm_wrapper_tmpl_size);
-	create_movabs_r11(*dst + o_patch_desc_addr, (uintptr_t)patch);
+	create_movabs_r11(*dst + o_syscall_addr,
+			(uintptr_t)patch->syscall_addr);
 	create_movabs_r11(*dst + o_wrapper_level1_addr,
 				(uintptr_t)&intercept_wrapper);
 	*dst += asm_wrapper_tmpl_size;

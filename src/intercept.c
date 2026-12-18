@@ -106,7 +106,6 @@ void __attribute__((noreturn)) xlongjmp(long rip, long rsp, long rax);
  * register on the stack.
  */
 struct context {
-	struct patch_desc *patch_desc;
 	long rip;
 	long reserved[4]; /* Keep the assembly frame offsets unchanged. */
 	long r10;

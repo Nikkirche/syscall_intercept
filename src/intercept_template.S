@@ -36,8 +36,8 @@
 
 .global intercept_asm_wrapper_tmpl;
 .hidden intercept_asm_wrapper_tmpl;
-.global intercept_asm_wrapper_patch_desc_addr;
-.hidden intercept_asm_wrapper_patch_desc_addr;
+.global intercept_asm_wrapper_syscall_addr;
+.hidden intercept_asm_wrapper_syscall_addr;
 .global intercept_asm_wrapper_wrapper_level1_addr;
 .hidden intercept_asm_wrapper_wrapper_level1_addr;
 .global intercept_asm_wrapper_tmpl_end;
@@ -48,7 +48,7 @@
 /*
  * Locals on the stack:
  * 0(%rsp) the original value of %rsp, in the code around the syscall
- * 8(%rsp) the pointer to the struct patch_desc instance
+ * 8(%rsp) the original syscall address
  *
  * The %rcx register controls which C function to call in intercept.c:
  *
@@ -70,9 +70,9 @@ intercept_asm_wrapper_tmpl:
 	andq        $-16, %rsp /* align the stack */
 	subq        $0x20, %rsp /* allocate stack for some locals */
 	movq        %r11, (%rsp) /* orignal rsp on stack */
-intercept_asm_wrapper_patch_desc_addr:
+intercept_asm_wrapper_syscall_addr:
 	movabsq     $0x000000000000, %r11
-	movq        %r11, 0x8 (%rsp) /* patch_desc pointer on stack */
+	movq        %r11, 0x8 (%rsp) /* original syscall address on stack */
 intercept_asm_wrapper_wrapper_level1_addr:
 	movabsq     $0x000000000000, %r11
 	callq       *%r11 /* call intercept_wrapper */

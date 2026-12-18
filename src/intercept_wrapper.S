@@ -61,9 +61,9 @@
  * 0x448(%rsp)  -- return address, to the generated asm wrapper
  * Arguments recieved on stack:
  * 0x450(%rsp)  -- original value of rsp
- * 0x458(%rsp)  -- pointer to a struct patch_desc instance
+ * 0x458(%rsp)  -- original syscall address
  * Locals on stack:
- * 0xe8(%rsp) - 0x168(%rsp) -- saved GPRs
+ * 0xf0(%rsp) - 0x168(%rsp) -- saved GPRs
  * 0x200(%rsp) - 0x400(%rsp) -- saved SIMD registers
  *
  * A pointer to the saved GPRs is passed to intercept_routine, so the
@@ -118,9 +118,7 @@ intercept_wrapper:
 	movq        %r10, 0x118 (%rsp)
 	.cfi_offset 10, -0x118
 	/* r11 is already clobbered, no reason to save it */
-	movq        0x458 (%rsp), %r11 /* fetch pointer to patch_desc */
-	movq        %r11, 0xe8 (%rsp)
-	movq        (%r11), %r11 /* fetch original value of rip */
+	movq        0x458 (%rsp), %r11 /* original syscall address */
 	movq        %r11, 0xf0 (%rsp)
 	.cfi_offset 16, 0xf0
 
@@ -143,7 +141,7 @@ intercept_wrapper:
 
 1:
 	/* argument passed to intercept_routine */
-	leaq        0xe8 (%rsp), %rdi
+	leaq        0xf0 (%rsp), %rdi
 
 	cmp         $0x1, %rcx /* which function should be called? */
 	je          0f
