@@ -474,8 +474,11 @@ intercept(void)
 		create_patch_wrappers(objs + i, &next_asm_wrapper_space);
 	}
 	mprotect_asm_wrappers();
-	for (unsigned i = 0; i < objs_count; ++i)
+	for (unsigned i = 0; i < objs_count; ++i) {
 		activate_patches(objs + i);
+		intercept_desc_destroy(objs + i);
+	}
+	xmunmap(objs, objs_count * sizeof(objs[0]));
 }
 
 /*

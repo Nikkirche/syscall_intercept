@@ -146,22 +146,13 @@ find_sections(struct intercept_desc *desc, int fd)
 		xabort("text section not found");
 }
 
-/*
- * allocate_jump_table
- *
- * Allocates a bitmap, where each bit represents a unique address in
- * the text section.
- */
-static void
-allocate_jump_table(struct intercept_desc *desc)
+/* One bit per byte of text, including the last partial byte. */
+static size_t
+jump_table_size(const struct intercept_desc *desc)
 {
-	/* How many bytes need to be addressed? */
 	assert(desc->text_start < desc->text_end);
 	size_t bytes = (size_t)(desc->text_end - desc->text_start + 1);
-
-	/* Allocate 1 bit for each addressable byte */
-	/* Plus one -- integer division can result a number too low */
-	desc->jump_table = xmmap_anon(bytes / 8 + 1);
+	return bytes / 8 + 1;
 }
 
 /*
@@ -691,7 +682,7 @@ find_syscalls(struct intercept_desc *desc)
 	    desc->path,
 	    (uintptr_t)desc->text_start,
 	    (uintptr_t)desc->text_end);
-	allocate_jump_table(desc);
+	desc->jump_table = xmmap_anon(jump_table_size(desc));
 	allocate_nop_table(desc);
 
 	for (Elf64_Half i = 0; i < desc->symbol_tables.count; ++i)
@@ -705,4 +696,12 @@ find_syscalls(struct intercept_desc *desc)
 	syscall_no_intercept(SYS_close, fd);
 
 	crawl_text(desc);
+}
+
+void
+intercept_desc_destroy(struct intercept_desc *desc)
+{
+	xmunmap(desc->jump_table, jump_table_size(desc));
+	xmunmap(desc->nop_table,
+	    desc->max_nop_count * sizeof(desc->nop_table[0]));
 }

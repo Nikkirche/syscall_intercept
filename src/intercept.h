@@ -184,6 +184,7 @@ void mark_jump(const struct intercept_desc *desc, const unsigned char *addr);
 
 void allocate_trampoline_table(struct intercept_desc *desc);
 void find_syscalls(struct intercept_desc *desc);
+void intercept_desc_destroy(struct intercept_desc *desc);
 
 void init_patcher(void);
 void create_patch_wrappers(struct intercept_desc *desc, unsigned char **dst);
