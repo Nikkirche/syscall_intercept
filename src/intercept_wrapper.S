@@ -66,7 +66,7 @@
  * 0xe8(%rsp) - 0x168(%rsp) -- saved GPRs
  * 0x200(%rsp) - 0x400(%rsp) -- saved SIMD registers
  *
- * A pointer to these saved register is passed to intercept_routine, so the
+ * A pointer to the saved GPRs is passed to intercept_routine, so the
  * layout of `struct context` must match this part of the stack layout.
  *
  * Other arguments:
@@ -132,34 +132,18 @@ intercept_wrapper:
 	test        %al, %al
 	jz          0f
 
-	/*
-	 * Save the YMM registers.
-	 * Use vmovups. Must not use vmovaps, since 32 byte alignment is not
-	 * guaranteed.
-	 * One could just align the stack for this, but that would need
-	 * more explanation in comments in other places about why overaligned
-	 * stack is needed.
-	 */
-	vmovups     %ymm0, 0x3c0 (%rsp)
-	vmovups     %ymm1, 0x380 (%rsp)
-	vmovups     %ymm2, 0x340 (%rsp)
-	vmovups     %ymm3, 0x300 (%rsp)
-	vmovups     %ymm4, 0x2c0 (%rsp)
-	vmovups     %ymm5, 0x280 (%rsp)
-	vmovups     %ymm6, 0x240 (%rsp)
-	vmovups     %ymm7, 0x200 (%rsp)
+	/* The stack is 16-byte aligned, so YMM moves must allow unaligned data. */
+	.irp reg,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+	vmovups     %ymm\reg, 0x200+32*\reg (%rsp)
+	.endr
+	/* Avoid the AVX to legacy SSE transition when entering C. */
+	vzeroupper
 	jmp         1f
 
 0:
-	/* Save the XMM registers. */
-	movaps      %xmm0, 0x3c0 (%rsp)
-	movaps      %xmm1, 0x380 (%rsp)
-	movaps      %xmm2, 0x340 (%rsp)
-	movaps      %xmm3, 0x300 (%rsp)
-	movaps      %xmm4, 0x2c0 (%rsp)
-	movaps      %xmm5, 0x280 (%rsp)
-	movaps      %xmm6, 0x240 (%rsp)
-	movaps      %xmm7, 0x200 (%rsp)
+	.irp reg,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+	movaps      %xmm\reg, 0x200+16*\reg (%rsp)
+	.endr
 
 1:
 	/* argument passed to intercept_routine */
@@ -192,25 +176,15 @@ intercept_wrapper:
 	test        %dl, %dl
 	jz          0f
 
-	vmovups     0x3c0 (%rsp), %ymm0
-	vmovups     0x380 (%rsp), %ymm1
-	vmovups     0x340 (%rsp), %ymm2
-	vmovups     0x300 (%rsp), %ymm3
-	vmovups     0x2c0 (%rsp), %ymm4
-	vmovups     0x280 (%rsp), %ymm5
-	vmovups     0x240 (%rsp), %ymm6
-	vmovups     0x200 (%rsp), %ymm7
+	.irp reg,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+	vmovups     0x200+32*\reg (%rsp), %ymm\reg
+	.endr
 	jmp         1f
 
 0:
-	movaps      0x3c0 (%rsp), %xmm0
-	movaps      0x380 (%rsp), %xmm1
-	movaps      0x340 (%rsp), %xmm2
-	movaps      0x300 (%rsp), %xmm3
-	movaps      0x2c0 (%rsp), %xmm4
-	movaps      0x280 (%rsp), %xmm5
-	movaps      0x240 (%rsp), %xmm6
-	movaps      0x200 (%rsp), %xmm7
+	.irp reg,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+	movaps      0x200+16*\reg (%rsp), %xmm\reg
+	.endr
 
 1:
 	movq        0x158 (%rsp), %rdx

@@ -104,8 +104,6 @@ void __attribute__((noreturn)) xlongjmp(long rip, long rsp, long rax);
  * Kernel can clobber rcx and r11 while serving a syscall, those are ignored
  * The layout of this struct depends on the way the assembly wrapper saves
  * register on the stack.
- * Note: don't expect the SIMD array to be aligned for efficient use with
- * AVX instructions.
  */
 struct context {
 	struct patch_desc *patch_desc;
@@ -124,8 +122,6 @@ struct context {
 	long rbx;
 	long rdx;
 	long rax;
-	char padd[0x200 - 0x168]; /* see: stack layout in intercept_wrapper.s */
-	long SIMD[16][8]; /* 8 SSE, 8 AVX, or 16 AVX512 registers */
 };
 
 struct wrapper_ret {

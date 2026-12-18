@@ -111,9 +111,10 @@ in [intercept_template.s](intercept_template.s#L70).
 It is very easy to think that the force_align_arg_pointer [[2]](#2-gcc-attributes)
 function attribute available in GNUC can be used to solve this issue without
 handwritten assembly, but that is not the case [[3]](#3-about-force-align-arg-pointer-function).
-Also, the code aligns the stack to a 32 byte boundary, rather than the 16 byte
-boundary required for regular C functions. This is because the AVX registers
-are saved on this stack (if they are available).
+The template aligns the stack to 16 bytes. The wrapper saves XMM0–15,
+or YMM0–15 with unaligned moves when AVX is available. It executes
+`vzeroupper` after saving YMM registers and restores them after the C call.
+This does not preserve AVX-512 or other extended processor state.
 
   If the syscall instruction is in a leaf function, the routine containing
 it might be using the red zone [[1]](#1-x86-64-abi) for local variables.
