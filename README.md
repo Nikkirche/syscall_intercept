@@ -1,67 +1,21 @@
-# PROJECT NOT UNDER ACTIVE MANAGEMENT #  
-This project will no longer be maintained by Intel.  
-Intel has ceased development and contributions including, but not limited to, maintenance, bug fixes, new releases, or updates, to this project.  
-Intel no longer accepts patches to this project.  
- If you have an ongoing need to use this project, are interested in independently developing it, or would like to maintain patches for the open source software community, please create your own fork of this project.  
-  
 # syscall_intercept
 
-[![Build Status](https://travis-ci.org/pmem/syscall_intercept.svg)](https://travis-ci.org/pmem/syscall_intercept)
-[![Coverage Status](https://codecov.io/github/pmem/syscall_intercept/coverage.svg)](https://codecov.io/gh/pmem/syscall_intercept)
-[![Coverity Scan Build Status](https://scan.coverity.com/projects/12890/badge.svg)](https://scan.coverity.com/projects/syscall_intercept)
+A fork of [pmem/syscall_intercept](https://github.com/pmem/syscall_intercept)
+for intercepting Linux x86-64 system calls in userspace.
 
-Userspace syscall intercepting library.
+## Build and install
 
-# Dependencies #
+Use CMake 3.18 or newer, GCC or Clang, and Capstone development files
+(`libcapstone-dev` on Debian and Ubuntu).
 
-## Runtime dependencies ##
-
- * libcapstone -- the disassembly engine used under the hood
-
-## Build dependencies ##
-
-# Local build dependencies #
-
- * C99 toolchain -- tested with recent versions of GCC and clang
- * cmake
- * perl -- for checking coding style
- * pandoc -- for generating the man page
-
-### Travis CI build dependencies ###
-
-The travis builds use some scripts to generate a docker images, in which syscall_intercept is built/tested.
-These docker images are pushed to Dockerhub, to be reused in later travis builds.
-The scripts expect four environment variables to be set in the travis environment:
- * DOCKERHUB_REPO - where to store the docker images used for building
-    e.g. in order to refer to a Dockerhub repository at https://hub.docker.com/r/pmem/syscall_intercept, this variable
-    should contain the string "pmem/syscall_intercept"
- * DOCKERHUB_USER - used for logging into Dockerhub
- * DOCKERHUB_PASSWORD - used for logging into Dockerhub
- * GITHUB_REPO - where the repository is available on github (e.g. "pmem/syscall_intercept" )
-
-### How to build ###
-
-Building libsyscall_intercept requires cmake.
-Example:
 ```sh
-cmake path_to_syscall_intercept -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang
-make
-```
-alternatively:
-```sh
-ccmake path_to_syscall_intercept
-make
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+cmake --install build
 ```
 
-There is an install target. For now, all it does, is cp.
-```sh
-make install
-```
-
-Coming soon:
-```sh
-make test
-```
+Use `-DBUILD_TESTS=OFF` to build only the shared library.
 
 # Synopsis #
 

@@ -31,22 +31,24 @@
 
 # See: https://cmake.org/Wiki/CMake/Testing_With_CTest
 
+option(EXPECT_SPURIOUS_SYSCALLS "Allow extra syscalls from instrumentation" OFF)
+set(TEST_EXTRA_PRELOAD "" CACHE STRING "Additional library to preload in tests")
 if(EXPECT_SPURIOUS_SYSCALLS)
-	add_definitions(-DEXPECT_SPURIOUS_SYSCALLS)
+	add_compile_definitions(EXPECT_SPURIOUS_SYSCALLS)
 endif()
 
-find_package(Threads)
+find_package(Threads REQUIRED)
+include_directories(${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/src)
 
-include_directories(${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/test)
+include(CheckLanguage)
+check_language(CXX)
+if(CMAKE_CXX_COMPILER)
+	enable_language(CXX)
+	add_executable(cpp_test ../src/cpp_compile_test.cc ../src/cpp_compile_mock.c)
+endif()
 
-set(CMAKE_ASM_CREATE_SHARED_LIBRARY ${CMAKE_C_CREATE_SHARED_LIBRARY})
-
-add_executable(asm_pattern asm_pattern.c
-		$<TARGET_OBJECTS:syscall_intercept_base_c>
-		$<TARGET_OBJECTS:syscall_intercept_base_asm>)
-
-target_link_libraries(asm_pattern
-	PRIVATE ${CMAKE_DL_LIBS} ${capstone_LDFLAGS})
+add_executable(asm_pattern asm_pattern.c)
+target_link_libraries(asm_pattern PRIVATE syscall_intercept_base)
 
 set(asm_patterns
 	nosyscall
@@ -71,14 +73,8 @@ set(asm_patterns
 	pattern_nop_padding8
 	pattern_nop_padding9
 	pattern_lea_rip_rdi
-	pattern_lea_rip_r12)
-
-try_compile(ASSEMBLER_SUPPORTS_ENDBR64 ${CMAKE_BINARY_DIR}
-		${CMAKE_CURRENT_SOURCE_DIR}/pattern_endbr64.in.S
-		CMAKE_FLAGS "-DCMAKE_ASM_LINK_EXECUTABLE='echo skip linking'")
-if(ASSEMBLER_SUPPORTS_ENDBR64)
-	list(APPEND asm_patterns pattern_endbr64)
-endif()
+	pattern_lea_rip_r12
+	pattern_endbr64)
 
 set(asm_patterns_failing
 	pattern_double_syscall
@@ -88,19 +84,10 @@ set(asm_patterns_failing
 macro(add_asm_test test_name failing)
 	add_library(${test_name}.in SHARED ${test_name}.in.S)
 	add_library(${test_name}.out SHARED ${test_name}.out.S)
-	if(LINKER_HAS_NOSTDLIB)
-		set_target_properties(${test_name}.in
-			PROPERTIES LINK_FLAGS "-nostdlib")
-		set_target_properties(${test_name}.out
-			PROPERTIES LINK_FLAGS "-nostdlib")
-	endif()
-	if(HAS_NOUNUSEDARG)
-		target_compile_options(${test_name}.in BEFORE
-			PRIVATE "-Wno-unused-command-line-argument")
-		target_compile_options(${test_name}.out BEFORE
-			PRIVATE "-Wno-unused-command-line-argument")
-
-	endif()
+	foreach(target ${test_name}.in ${test_name}.out)
+		set_target_properties(${target} PROPERTIES LINKER_LANGUAGE C)
+		target_link_options(${target} PRIVATE -nostdlib)
+	endforeach()
 	add_test(NAME "asm_pattern_${test_name}"
 		COMMAND $<TARGET_FILE:asm_pattern>
 		$<TARGET_FILE:${test_name}.in>
@@ -136,9 +123,12 @@ add_test(NAME "hook_with_shared"
 	-DTEST_PROG=$<TARGET_FILE:hook_test>
 	-P ${CMAKE_CURRENT_SOURCE_DIR}/check.cmake)
 
+# Keep static linkage coverage without installing a second library.
+add_library(hook_test_static STATIC)
+target_link_libraries(hook_test_static PRIVATE syscall_intercept_base)
 add_library(hook_test_preload_with_static SHARED
-	$<TARGET_OBJECTS:hook_test_preload_o>)
-target_link_libraries(hook_test_preload_with_static PRIVATE syscall_intercept_static)
+	../src/entry.c $<TARGET_OBJECTS:hook_test_preload_o>)
+target_link_libraries(hook_test_preload_with_static PRIVATE hook_test_static)
 add_test(NAME "hook_with_static"
 	COMMAND ${CMAKE_COMMAND}
 	-DTEST_EXTRA_PRELOAD=${TEST_EXTRA_PRELOAD}
@@ -156,7 +146,7 @@ add_test(NAME "hook_clone"
 	-P ${CMAKE_CURRENT_SOURCE_DIR}/check.cmake)
 
 add_executable(test_clone_thread test_clone_thread.c)
-target_link_libraries(test_clone_thread PRIVATE ${CMAKE_THREAD_LIBS_INIT})
+target_link_libraries(test_clone_thread PRIVATE Threads::Threads)
 add_library(test_clone_thread_preload SHARED test_clone_thread_preload.c)
 target_link_libraries(test_clone_thread_preload PRIVATE syscall_intercept_shared)
 add_test(NAME "clone_thread"
@@ -172,31 +162,10 @@ add_library(intercept_sys_write SHARED intercept_sys_write.c)
 target_link_libraries(intercept_sys_write PRIVATE syscall_intercept_shared)
 
 add_executable(executable_with_syscall_pie executable_with_syscall.S)
-if(HAS_NOUNUSEDARG)
-	target_compile_options(executable_with_syscall_pie BEFORE
-		PRIVATE "-Wno-unused-command-line-argument")
-endif()
-set_target_properties(executable_with_syscall_pie
-			PROPERTIES POSITION_INDEPENDENT_CODE True)
-if(HAS_ARG_PIE)
-	target_compile_options(executable_with_syscall_pie PRIVATE "-pie")
-	target_link_libraries(executable_with_syscall_pie PRIVATE "-pie")
-endif()
+target_link_options(executable_with_syscall_pie PRIVATE -pie)
 
 add_executable(executable_with_syscall_no_pie executable_with_syscall.S)
-if(HAS_NOUNUSEDARG)
-	target_compile_options(executable_with_syscall_no_pie BEFORE
-		PRIVATE "-Wno-unused-command-line-argument")
-endif()
-set_target_properties(executable_with_syscall_no_pie
-			PROPERTIES POSITION_INDEPENDENT_CODE False)
-if(HAS_ARG_NOPIE)
-	target_compile_options(executable_with_syscall_no_pie PRIVATE "-nopie")
-	target_link_libraries(executable_with_syscall_no_pie PRIVATE "-nopie")
-elseif(HAS_ARG_NO_PIE)
-	target_compile_options(executable_with_syscall_no_pie PRIVATE "-no-pie")
-	target_link_libraries(executable_with_syscall_no_pie PRIVATE "-no-pie")
-endif()
+target_link_options(executable_with_syscall_no_pie PRIVATE -no-pie)
 
 add_test(NAME "prog_pie_intercept_libc_only"
 	COMMAND ${CMAKE_COMMAND}
