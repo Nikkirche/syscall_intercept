@@ -96,14 +96,10 @@ common function, and both are appended with a jump instruction.
 to be executed at that point. There are some differences between the
 two scenario, which must be hidden from the calling code.
 
-  One important difference is the set of registers being callee-saved,
-and the set of caller-saved registers [[1]](#1-x86-64-abi). The code in
-[intercept_wrapper.s](intercept_wrapper.s#L93) saves all registers
-it can on the stack, and restores them before returning to the caller.
-Recently both clang and GCC implemented a function attribute called
-no_caller_saved_registers [[2]](#2-gcc-attributes) [[4]](#4-clang-attributes),
-which could be used to solve this without handwritten assembly, but as of
-September 2017 these new compiler versions are not widespread enough.
+  The [wrapper](intercept_wrapper.S) saves the syscall number and the six
+argument registers before calling C. The System V AMD64 ABI requires the
+callee to preserve RBX, RBP and R12–R15, so the wrapper leaves those registers
+untouched. The syscall itself can clobber RCX and R11.
 
   The stack pointer is not necessarily correctly
 aligned [[1]](#1-x86-64-abi) for a C function call. This is easily fixed

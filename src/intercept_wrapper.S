@@ -90,20 +90,24 @@ intercept_wrapper:
 	subq        $0x448, %rsp
 	.cfi_def_cfa_offset 0x0
 
-	/* Save all GPRs on the stack */
+	/* The C ABI preserves rbx, rbp and r12-r15 across both callbacks. */
+	.cfi_same_value 3
+	.cfi_same_value 6
+	.cfi_same_value 12
+	.cfi_same_value 13
+	.cfi_same_value 14
+	.cfi_same_value 15
+
+	/* Save the syscall number and arguments. */
 	movq        %rax, 0x160 (%rsp)
 	.cfi_offset 0, 0x160
 	movq        %rdx, 0x158 (%rsp)
 	.cfi_offset 1, 0x158
 	/* rcx is already clobbered, no reason to save it */
-	movq        %rbx, 0x150 (%rsp)
-	.cfi_offset 3, 0x150
 	movq        %rsi, 0x148 (%rsp)
 	.cfi_offset 4, 0x148
 	movq        %rdi, 0x140 (%rsp)
 	.cfi_offset 5, 0x140
-	movq        %rbp, 0x138 (%rsp)
-	.cfi_offset 6, 0x138
 	movq        0x450 (%rsp), %r11 /* fetch original value of rsp */
 	movq        %r11, 0x130 (%rsp)
 	.cfi_offset 7, 0x130
@@ -114,14 +118,6 @@ intercept_wrapper:
 	movq        %r10, 0x118 (%rsp)
 	.cfi_offset 10, -0x118
 	/* r11 is already clobbered, no reason to save it */
-	movq        %r12, 0x110 (%rsp)
-	.cfi_offset 12, 0x110
-	movq        %r13, 0x108 (%rsp)
-	.cfi_offset 13, 0x108
-	movq        %r14, 0x100 (%rsp)
-	.cfi_offset 14, 0x100
-	movq        %r15, 0xf8 (%rsp)
-	.cfi_offset 15, 0xf8
 	movq        0x458 (%rsp), %r11 /* fetch pointer to patch_desc */
 	movq        %r11, 0xe8 (%rsp)
 	movq        (%r11), %r11 /* fetch original value of rip */
@@ -188,17 +184,11 @@ intercept_wrapper:
 
 1:
 	movq        0x158 (%rsp), %rdx
-	movq        0x150 (%rsp), %rbx
 	movq        0x148 (%rsp), %rsi
 	movq        0x140 (%rsp), %rdi
-	movq        0x138 (%rsp), %rbp
 	movq        0x128 (%rsp), %r8
 	movq        0x120 (%rsp), %r9
 	movq        0x118 (%rsp), %r10
-	movq        0x110 (%rsp), %r12
-	movq        0x108 (%rsp), %r13
-	movq        0x100 (%rsp), %r14
-	movq        0xf8 (%rsp), %r15
 
 	addq        $0x448, %rsp
 

@@ -108,18 +108,15 @@ void __attribute__((noreturn)) xlongjmp(long rip, long rsp, long rax);
 struct context {
 	struct patch_desc *patch_desc;
 	long rip;
-	long r15;
-	long r14;
-	long r13;
-	long r12;
+	long reserved[4]; /* Keep the assembly frame offsets unchanged. */
 	long r10;
 	long r9;
 	long r8;
 	long rsp;
-	long rbp;
+	long reserved_rbp;
 	long rdi;
 	long rsi;
-	long rbx;
+	long reserved_rbx;
 	long rdx;
 	long rax;
 };
