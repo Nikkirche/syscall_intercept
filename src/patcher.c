@@ -115,6 +115,20 @@ create_absolute_jump(unsigned char *from, void *to)
 	return from;
 }
 
+/* The displacement is relative to the end of the jump or call. */
+static intptr_t
+jump_delta(const unsigned char *from, const void *to)
+{
+	return (intptr_t)to - ((intptr_t)from + JUMP_INS_SIZE);
+}
+
+bool
+jump_in_range(const unsigned char *from, const void *to)
+{
+	intptr_t delta = jump_delta(from, to);
+	return delta >= INT32_MIN && delta <= INT32_MAX;
+}
+
 /*
  * create_jump(opcode, from, to)
  * Create a 5 byte jmp/call instruction jumping to address to, by overwriting
@@ -123,18 +137,10 @@ create_absolute_jump(unsigned char *from, void *to)
 void
 create_jump(unsigned char opcode, unsigned char *from, void *to)
 {
-	/*
-	 * The operand is the difference between the
-	 * instruction pointer pointing to the instruction
-	 * just after the call, and the to address.
-	 * Thus RIP seen by the call instruction is from + 5
-	 */
-	ptrdiff_t delta = ((unsigned char *)to) - (from + JUMP_INS_SIZE);
-
-	if (delta > ((ptrdiff_t)INT32_MAX) || delta < ((ptrdiff_t)INT32_MIN))
+	if (!jump_in_range(from, to))
 		xabort("create_jump distance check");
 
-	int32_t delta32 = (int32_t)delta;
+	int32_t delta32 = (int32_t)jump_delta(from, to);
 	unsigned char *d = (unsigned char *)&delta32;
 
 	from[0] = opcode;
@@ -614,15 +620,20 @@ create_wrapper(struct patch_desc *patch, unsigned char **dst)
 	memcpy(*dst, intercept_asm_wrapper_tmpl, asm_wrapper_tmpl_size);
 	create_movabs_r11(*dst + o_syscall_addr,
 			(uintptr_t)patch->syscall_addr);
-	create_movabs_r11(*dst + o_wrapper_level1_addr,
-				(uintptr_t)&intercept_wrapper);
+	create_jump(CALL_OPCODE, *dst + o_wrapper_level1_addr,
+			(void *)&intercept_wrapper);
 	*dst += asm_wrapper_tmpl_size;
 
 	/* Copy the following instruction */
 	if (patch->uses_next_ins)
 		*dst = relocate_instruction(*dst, &patch->following_ins);
 
-	*dst = create_absolute_jump(*dst, patch->return_address);
+	if (jump_in_range(*dst, patch->return_address)) {
+		create_jump(JMP_OPCODE, *dst, patch->return_address);
+		*dst += JUMP_INS_SIZE;
+	} else {
+		*dst = create_absolute_jump(*dst, patch->return_address);
+	}
 }
 
 /*

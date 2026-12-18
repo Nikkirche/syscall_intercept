@@ -63,7 +63,7 @@
  * needed for locals.
  */
 intercept_asm_wrapper_tmpl:
-	movq        $0x0, %rcx /* choose intercept_routine */
+	movl        $0x0, %ecx /* choose intercept_routine */
 
 0:	movq        %rsp, %r11 /* remember original rsp */
 	subq        $0x80, %rsp  /* avoid the red zone */
@@ -74,8 +74,7 @@ intercept_asm_wrapper_syscall_addr:
 	movabsq     $0x000000000000, %r11
 	movq        %r11, 0x8 (%rsp) /* original syscall address on stack */
 intercept_asm_wrapper_wrapper_level1_addr:
-	movabsq     $0x000000000000, %r11
-	callq       *%r11 /* call intercept_wrapper */
+	callq       . /* patched to call intercept_wrapper */
 	movq        (%rsp), %rsp /* restore original rsp */
 	/*
 	 * The intercept_wrapper function did restore all registers to their
@@ -98,7 +97,7 @@ intercept_asm_wrapper_wrapper_level1_addr:
 1:
 	/* execute the clone syscall in its original context */
 	syscall
-	movq        $0x1, %rcx /* choose intercept_routine_post_clone */
+	movl        $0x1, %ecx /* choose intercept_routine_post_clone */
 	/*
 	 * Now goto 0, and call the C function named
 	 * intercept_routine_post_clone both in the parent thread, adn the

@@ -125,12 +125,7 @@ struct section_list {
 
 struct intercept_desc {
 
-	/*
-	 * uses_trampoline_table - For now this is decided runtime
-	 * to make it easy to compare the operation of the library
-	 * with and without it. If it is OK, we can remove this
-	 * flag, and just always use the trampoline table.
-	 */
+	/* Needed when a wrapper is out of range of a direct jump. */
 	bool uses_trampoline_table;
 
 	/*
@@ -207,6 +202,7 @@ void activate_patches(struct intercept_desc *desc);
 
 bool is_overwritable_nop(const struct intercept_disasm_result *ins);
 
+bool jump_in_range(const unsigned char *from, const void *to);
 void create_jump(unsigned char opcode, unsigned char *from, void *to);
 
 void intercept(void);

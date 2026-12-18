@@ -554,15 +554,19 @@ allocate_trampoline_table(struct intercept_desc *desc)
 {
 	char *e = getenv("INTERCEPT_NO_TRAMPOLINE");
 
-	/* Use the extra trampoline table by default */
-	desc->uses_trampoline_table = (e == NULL) || (e[0] == '0');
-
-	if (!desc->uses_trampoline_table) {
-		desc->trampoline_table = NULL;
-		desc->trampoline_table_size = 0;
-		desc->trampoline_table = NULL;
+	desc->uses_trampoline_table = false;
+	if (e != NULL && e[0] != '0')
 		return;
+
+	for (unsigned i = 0; i < desc->count; ++i) {
+		const struct patch_desc *patch = desc->items + i;
+		if (!jump_in_range(patch->dst_jmp_patch, patch->asm_wrapper)) {
+			desc->uses_trampoline_table = true;
+			break;
+		}
 	}
+	if (!desc->uses_trampoline_table)
+		return;
 
 	FILE *maps;
 	char line[0x2000];

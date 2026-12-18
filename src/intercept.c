@@ -471,8 +471,8 @@ intercept(void)
 	for (unsigned i = 0; i < objs_count; ++i) {
 		if (objs[i].count > 0 && is_asm_wrapper_space_full())
 			xabort("not enough space in asm_wrapper_space");
-		allocate_trampoline_table(objs + i);
 		create_patch_wrappers(objs + i, &next_asm_wrapper_space);
+		allocate_trampoline_table(objs + i);
 	}
 	mprotect_asm_wrappers();
 	for (unsigned i = 0; i < objs_count; ++i) {
