@@ -5,8 +5,8 @@ for intercepting Linux x86-64 system calls in userspace.
 
 ## Build and install
 
-Use CMake 3.18 or newer, GCC or Clang, and Capstone development files
-(`libcapstone-dev` on Debian and Ubuntu).
+Use CMake 3.18 or newer, GCC or Clang, and Zydis 4 development files
+(`libzydis-dev` on Debian and Ubuntu).
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release

@@ -47,6 +47,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <Zydis/Decoder.h>
 
 struct intercept_disasm_result {
 	const unsigned char *address;
@@ -69,7 +70,7 @@ struct intercept_disasm_result {
 
 	/*
 	 * Flag marking lea instructions setting a 64 bit register to a
-	 * RIP relative address. They can be relocated -- but by simple memcpy.
+	 * RIP relative address. Relocation substitutes a movabs instruction.
 	 */
 	bool is_lea_rip;
 
@@ -113,15 +114,10 @@ struct intercept_disasm_result {
 #endif
 };
 
-struct intercept_disasm_context;
-
-struct intercept_disasm_context *
-intercept_disasm_init(const unsigned char *begin, const unsigned char *end);
-
-void intercept_disasm_destroy(struct intercept_disasm_context *context);
+void intercept_disasm_init(ZydisDecoder *decoder);
 
 struct intercept_disasm_result
-intercept_disasm_next_instruction(struct intercept_disasm_context *context,
-					const unsigned char *code);
+intercept_disasm_next_instruction(const ZydisDecoder *decoder,
+		const unsigned char *code, size_t size);
 
 #endif

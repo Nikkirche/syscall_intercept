@@ -125,7 +125,7 @@ add_test(NAME "hook_with_shared"
 
 # Keep static linkage coverage without installing a second library.
 add_library(hook_test_static STATIC)
-target_link_libraries(hook_test_static PRIVATE syscall_intercept_base)
+target_link_libraries(hook_test_static PUBLIC syscall_intercept_base)
 add_library(hook_test_preload_with_static SHARED
 	../src/entry.c $<TARGET_OBJECTS:hook_test_preload_o>)
 target_link_libraries(hook_test_preload_with_static PRIVATE hook_test_static)

@@ -35,8 +35,7 @@ project(syscall_intercept VERSION 0.1.0 LANGUAGES C ASM)
 include(GNUInstallDirs)
 option(BUILD_TESTS "Build and enable tests" ON)
 
-find_path(CAPSTONE_INCLUDE_DIR capstone.h PATH_SUFFIXES capstone REQUIRED)
-find_library(CAPSTONE_LIBRARY capstone REQUIRED)
+find_package(zydis 4 CONFIG REQUIRED)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -54,8 +53,8 @@ add_library(syscall_intercept_base OBJECT
 	src/util.S
 	src/intercept_wrapper.S)
 set_target_properties(syscall_intercept_base PROPERTIES C_VISIBILITY_PRESET hidden)
-target_include_directories(syscall_intercept_base PUBLIC include PRIVATE ${CAPSTONE_INCLUDE_DIR})
-target_link_libraries(syscall_intercept_base PUBLIC ${CMAKE_DL_LIBS} ${CAPSTONE_LIBRARY})
+target_include_directories(syscall_intercept_base PUBLIC include)
+target_link_libraries(syscall_intercept_base PUBLIC ${CMAKE_DL_LIBS} Zydis::Zydis)
 
 add_library(syscall_intercept_shared SHARED src/entry.c)
 target_link_libraries(syscall_intercept_shared PRIVATE syscall_intercept_base)

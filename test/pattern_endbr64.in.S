@@ -31,8 +31,6 @@
 
 #
 # A simple test with a syscall preceded by an endbr64 instruction.
-# This happens often in recent versions of glibc, but older versions
-# of capstone are not aware of this instruction.
 #
 
 .intel_syntax noprefix

@@ -469,13 +469,14 @@ crawl_text(struct intercept_desc *desc)
 	 * has no previous instruction.
 	 */
 	unsigned has_prevs = 0;
-	struct intercept_disasm_context *context =
-	    intercept_disasm_init(desc->text_start, desc->text_end);
+	ZydisDecoder decoder;
+	intercept_disasm_init(&decoder);
 
 	while (code <= desc->text_end) {
 		struct intercept_disasm_result result;
 
-		result = intercept_disasm_next_instruction(context, code);
+		result = intercept_disasm_next_instruction(&decoder, code,
+		    (size_t)(desc->text_end - code + 1));
 
 		if (result.length == 0) {
 			++code;
@@ -532,8 +533,6 @@ crawl_text(struct intercept_desc *desc)
 
 		code += result.length;
 	}
-
-	intercept_disasm_destroy(context);
 }
 
 /*

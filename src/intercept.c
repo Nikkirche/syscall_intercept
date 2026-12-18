@@ -320,8 +320,8 @@ is_vdso(uintptr_t addr, const char *path)
  * should_patch_object
  * Decides whether a particular loaded object should should be targeted for
  * hotpatching.
- * Always skipped: [vdso], and the syscall_intercept library itself.
- * Besides these two, if patch_all_objs is true, everything object is
+ * Always skip the vDSO, the interceptor and its decoder libraries.
+ * If patch_all_objs is true, every other object is
  * a target. When patch_all_objs is false, only libraries that are parts of
  * the glibc implementation are targeted, i.e.: libc and libpthread.
  */
@@ -339,7 +339,8 @@ should_patch_object(uintptr_t addr, const char *path)
 
 	static const char libc[] = "libc";
 	static const char pthr[] = "libpthread";
-	static const char caps[] = "libcapstone";
+	static const char zydis[] = "libZydis";
+	static const char zycore[] = "libZycore";
 
 	if (is_vdso(addr, path)) {
 		debug_dump(" - skipping: is_vdso\n");
@@ -357,8 +358,8 @@ should_patch_object(uintptr_t addr, const char *path)
 		return false;
 	}
 
-	if (str_match(name, len, caps)) {
-		debug_dump(" - skipping: matches capstone\n");
+	if (str_match(name, len, zydis) || str_match(name, len, zycore)) {
+		debug_dump(" - skipping: matches decoder\n");
 		return false;
 	}
 
