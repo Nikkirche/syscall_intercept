@@ -121,9 +121,11 @@ it might be using the red zone [[1]](#1-x86-64-abi) for local variables.
 This is also solved trivially in [intercept_template.s](intercept_template.s#L69)
 by adjusting the stack pointer.
 
-  In the case of most syscalls, this first level wrapper code doesn't do anything
-other than calling the other [intercept_wrapper](intercept_wrapper.s#L75), and
-jumping back to the intercepted code, once everything is done.
+  After restoring the registers and stack pointer, the generated
+[wrapper](intercept_template.S) executes the syscall when R11 is zero.
+When R11 is one, RAX already holds the hook result. Both paths resume
+at the intercepted code. Forwarded syscalls now originate in the generated
+wrapper, which matters for filters that check the syscall instruction address.
 
 ### The attack of the clones ###
 

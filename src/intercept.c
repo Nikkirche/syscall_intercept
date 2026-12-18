@@ -615,14 +615,7 @@ intercept_routine(struct context *context)
 				.rax = context->rax, .rdx = 2 };
 		}
 #endif
-		else
-			result = syscall_no_intercept(desc.nr,
-					desc.args[0],
-					desc.args[1],
-					desc.args[2],
-					desc.args[3],
-					desc.args[4],
-					desc.args[5]);
+		return (struct wrapper_ret){.rax = context->rax, .rdx = 0 };
 	}
 
 	return (struct wrapper_ret){ .rax = result, .rdx = 1 };
