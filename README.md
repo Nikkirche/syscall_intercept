@@ -6,7 +6,9 @@ for intercepting Linux x86-64 system calls in userspace.
 ## Build and install
 
 Use CMake 3.18 or newer, GCC or Clang, and Zydis 4 development files
-(`libzydis-dev` on Debian and Ubuntu).
+(`libzydis-dev` on Debian and Ubuntu). The matching Zydis shared library
+must be on the runtime loader's search path. The interceptor loads it
+during initialization and releases it after scanning.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release

@@ -33,26 +33,47 @@
 #include "intercept.h"
 
 #include <Zydis/Zydis.h>
+#include <dlfcn.h>
+
+static void *zydis;
+static ZydisDecoder decoder;
+static __typeof__(ZydisDecoderDecodeInstruction) *decode;
 
 void
-intercept_disasm_init(ZydisDecoder *decoder)
+intercept_disasm_init(void)
 {
-	if (!ZYAN_SUCCESS(ZydisDecoderInit(decoder, ZYDIS_MACHINE_MODE_LONG_64,
+	zydis = dlopen(ZYDIS_SONAME, RTLD_NOW | RTLD_LOCAL);
+	if (!zydis)
+		xabort(dlerror());
+
+	__typeof__(ZydisDecoderInit) *init = dlsym(zydis, "ZydisDecoderInit");
+	__typeof__(ZydisDecoderEnableMode) *enable_mode =
+	    dlsym(zydis, "ZydisDecoderEnableMode");
+	decode = dlsym(zydis, "ZydisDecoderDecodeInstruction");
+	if (!init || !enable_mode || !decode)
+		xabort("missing Zydis decoder symbol");
+
+	if (!ZYAN_SUCCESS(init(&decoder, ZYDIS_MACHINE_MODE_LONG_64,
 	    ZYDIS_STACK_WIDTH_64)) ||
-	    !ZYAN_SUCCESS(ZydisDecoderEnableMode(decoder,
-	    ZYDIS_DECODER_MODE_MINIMAL, ZYAN_TRUE)))
+	    !ZYAN_SUCCESS(enable_mode(&decoder, ZYDIS_DECODER_MODE_MINIMAL,
+	    ZYAN_TRUE)))
 		xabort("failed to initialize Zydis");
 }
 
+void
+intercept_disasm_destroy(void)
+{
+	if (dlclose(zydis) != 0)
+		xabort(dlerror());
+}
+
 struct intercept_disasm_result
-intercept_disasm_next_instruction(const ZydisDecoder *decoder,
-		const unsigned char *code, size_t size)
+intercept_disasm_next_instruction(const unsigned char *code, size_t size)
 {
 	struct intercept_disasm_result result = {.address = code};
 	ZydisDecodedInstruction ins;
 
-	if (!ZYAN_SUCCESS(ZydisDecoderDecodeInstruction(decoder,
-	    NULL, code, size, &ins)))
+	if (!ZYAN_SUCCESS(decode(&decoder, NULL, code, size, &ins)))
 		return result;
 
 	result.is_set = true;
@@ -62,9 +83,6 @@ intercept_disasm_next_instruction(const ZydisDecoder *decoder,
 	result.is_nop = ins.mnemonic == ZYDIS_MNEMONIC_NOP;
 	result.is_ret = ins.mnemonic == ZYDIS_MNEMONIC_RET;
 	result.is_call = ins.mnemonic == ZYDIS_MNEMONIC_CALL;
-#ifndef NDEBUG
-	result.mnemonic = ZydisMnemonicGetString(ins.mnemonic);
-#endif
 
 	/* Minimal mode exposes branch immediates and memory displacements. */
 	result.is_jump = result.is_call || ins.mnemonic == ZYDIS_MNEMONIC_JMP ||

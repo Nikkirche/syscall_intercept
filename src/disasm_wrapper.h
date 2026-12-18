@@ -47,7 +47,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <Zydis/Decoder.h>
 
 struct intercept_disasm_result {
 	const unsigned char *address;
@@ -108,16 +107,12 @@ struct intercept_disasm_result {
 	 */
 	int32_t rip_disp;
 	const unsigned char *rip_ref_addr;
-
-#ifndef NDEBUG
-	const char *mnemonic;
-#endif
 };
 
-void intercept_disasm_init(ZydisDecoder *decoder);
+void intercept_disasm_init(void);
+void intercept_disasm_destroy(void);
 
 struct intercept_disasm_result
-intercept_disasm_next_instruction(const ZydisDecoder *decoder,
-		const unsigned char *code, size_t size);
+intercept_disasm_next_instruction(const unsigned char *code, size_t size);
 
 #endif

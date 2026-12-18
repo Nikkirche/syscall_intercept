@@ -462,7 +462,9 @@ intercept(void)
 	patch_all_objs = (getenv("INTERCEPT_ALL_OBJS") != NULL);
 	init_patcher();
 
+	intercept_disasm_init();
 	dl_iterate_phdr(analyze_object, NULL);
+	intercept_disasm_destroy();
 	if (!libc_found)
 		xabort("libc not found");
 

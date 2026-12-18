@@ -205,7 +205,9 @@ main(int argc, char **argv)
 	patches.next_trampoline = patches.trampoline_table;
 
 	/* perform the actually patching */
+	intercept_disasm_init();
 	find_syscalls(&patches);
+	intercept_disasm_destroy();
 	create_patch_wrappers(&patches, &asm_wrapper_address);
 	mprotect_asm_wrappers();
 	activate_patches(&patches);

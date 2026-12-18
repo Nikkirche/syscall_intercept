@@ -54,7 +54,12 @@ add_library(syscall_intercept_base OBJECT
 	src/intercept_wrapper.S)
 set_target_properties(syscall_intercept_base PROPERTIES C_VISIBILITY_PRESET hidden)
 target_include_directories(syscall_intercept_base PUBLIC include)
-target_link_libraries(syscall_intercept_base PUBLIC ${CMAKE_DL_LIBS} Zydis::Zydis)
+target_link_libraries(syscall_intercept_base PUBLIC ${CMAKE_DL_LIBS})
+target_include_directories(syscall_intercept_base PRIVATE
+	"$<TARGET_PROPERTY:Zydis::Zydis,INTERFACE_INCLUDE_DIRECTORIES>")
+target_compile_definitions(syscall_intercept_base PRIVATE
+	ZYDIS_SONAME="$<TARGET_SONAME_FILE_NAME:Zydis::Zydis>")
+list(APPEND CMAKE_BUILD_RPATH "$<TARGET_FILE_DIR:Zydis::Zydis>")
 
 add_library(syscall_intercept_shared SHARED src/entry.c)
 target_link_libraries(syscall_intercept_shared PRIVATE syscall_intercept_base)
