@@ -41,7 +41,6 @@
 #include <assert.h>
 #include <stdbool.h>
 #include <elf.h>
-#include <errno.h>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <inttypes.h>
@@ -577,8 +576,7 @@ intercept_routine(struct context *context)
 
 	get_syscall_in_context(context, &desc);
 
-	if (intercept_hook_point != NULL) {
-		int saved_errno = errno;
+	if (intercept_hook_point != NULL)
 		forward_to_kernel = intercept_hook_point(desc.nr,
 		    desc.args[0],
 		    desc.args[1],
@@ -587,8 +585,6 @@ intercept_routine(struct context *context)
 		    desc.args[4],
 		    desc.args[5],
 		    &result);
-		errno = saved_errno;
-	}
 
 	if (desc.nr == SYS_vfork || desc.nr == SYS_rt_sigreturn) {
 		/* can't handle these syscalls the normal way */
@@ -641,15 +637,11 @@ struct wrapper_ret
 intercept_routine_post_clone(struct context *context)
 {
 	if (context->rax == 0) {
-		if (intercept_hook_point_clone_child != NULL) {
-			int saved_errno = errno;
+		if (intercept_hook_point_clone_child != NULL)
 			intercept_hook_point_clone_child();
-			errno = saved_errno;
-		}
-	} else if (intercept_hook_point_clone_parent != NULL) {
-		int saved_errno = errno;
-		intercept_hook_point_clone_parent(context->rax);
-		errno = saved_errno;
+	} else {
+		if (intercept_hook_point_clone_parent != NULL)
+			intercept_hook_point_clone_parent(context->rax);
 	}
 
 	return (struct wrapper_ret){.rax = context->rax, .rdx = 1 };

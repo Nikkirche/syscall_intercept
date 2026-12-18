@@ -45,8 +45,6 @@
  * means libsyscall_intercept should not execute the syscall, and
  * use the integer stored to *result as the result of the syscall
  * to be returned in RAX to libc.
- * The library restores errno after each hook, including clone callbacks.
- * To report a syscall error, store the negative error number in *result.
  */
 
 #ifdef __cplusplus
