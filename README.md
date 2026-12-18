@@ -110,27 +110,10 @@ convenience function is provided by the library:
 long syscall_no_intercept(long syscall_number, ...);
 ```
 
-Three environment variables control the operation of the library:
+Set *INTERCEPT_ALL_OBJS* to attempt patching all eligible objects loaded
+at startup. By default, only libc and libpthread are patched.
 
-*INTERCEPT_LOG* -- when set, the library logs each syscall intercepted
-to a file. If it ends with "-" the path of the file is formed by appending
-a process id to the value provided in the environment variable.
-E.g.: initializing the library in a process with pid 123 when the
-INTERCEPT_LOG is set to "intercept.log-" will result in a log file named
-intercept.log-123.
-
-*INTERCEPT_LOG_TRUNC -- when set to 0, the log file from INTERCEPT_LOG
-is not truncated.
-
-*INTERCEPT_HOOK_CMDLINE_FILTER* -- when set, the library
-checks the command line used to start the program.
-Hotpatching, and syscall intercepting is only done, if the
-last component of the command used to start the program
-is the same as the string provided in the environment variable.
-This can also be queried by the user of the library:
-```c
-int syscall_hook_in_process_allowed(void);
-```
+Set *INTERCEPT_DEBUG_DUMP* to print patching diagnostics to standard error.
 
 ##### Example: #####
 
@@ -285,15 +268,11 @@ with some other libc implementations as well
   * rt_sigreturn
 
 # Debugging: #
-Besides logging, the most important factor during debugging is to make
-sure the syscalls in the debugger are not intercepted. To achieve this, use
-the INTERCEPT_HOOK_CMDLINE_FILTER variable described above.
+Set LD_PRELOAD inside GDB so the debugger itself runs without interception.
 
 ```
-INTERCEPT_HOOK_CMDLINE_FILTER=ls \
-	LD_PRELOAD=libsyscall_intercept.so \
-	gdb ls
+gdb ls
+(gdb) set startup-with-shell off
+(gdb) set environment LD_PRELOAD libsyscall_intercept.so
+(gdb) run
 ```
-
-With this filtering, the intercepting library is not activated in the gdb
-process itself.

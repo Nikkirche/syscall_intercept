@@ -1,5 +1,5 @@
 /*
- * Copyright 2016-2017, Intel Corporation
+ * Copyright 2017, Intel Corporation
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -30,79 +30,56 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-/*
- * fork_logging.c -- dummy program, to issue fork via libc
- */
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 
+#include <assert.h>
 #include <err.h>
-#include <stdio.h>
 #include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
 #include <unistd.h>
-#include <sched.h>
-#include <sys/wait.h>
-
-#include <pthread.h>
-
-#include "magic_syscalls.h"
-
-static const char *log_parent;
-static const char *log_child;
-
-static void *
-busy(void *arg)
-{
-	FILE *f;
-	const char *path = (const char *)arg;
-	char buffer[0x100];
-	size_t s;
-
-	if ((f = fopen(path, "r")) == NULL)
-		exit(EXIT_FAILURE);
-
-	s = fread(buffer, 1, sizeof(buffer), f);
-	if (s < 4)
-		exit(EXIT_FAILURE);
-	fwrite(buffer, 1, 1, stdout);
-	fflush(stdout);
-	fwrite(buffer, 2, 1, stdout);
-	fflush(stdout);
-	fwrite(buffer, 3, 1, stdout);
-	fflush(stdout);
-	putchar('\n');
-	fflush(stdout);
-	puts("Done being busy here");
-	fflush(stdout);
-	fclose(f);
-
-	magic_syscall_stop_log();
-
-	return NULL;
-}
 
 int
 main(int argc, char *argv[])
 {
-	if (argc < 4)
-		return EXIT_FAILURE;
+	static char msg[] = "in_child_created_using_vfork";
 
-	log_parent = argv[2];
-	log_child = argv[3];
-
-	magic_syscall_start_log(log_parent, "1");
-
-	int r = fork();
-	if (r < 0)
-		err(EXIT_FAILURE, "fork");
-
-	if (r == 0) {
-		magic_syscall_start_log(log_child, "1");
-		busy(argv[1]);
-	} else {
-		wait(NULL);
-		busy(argv[1]);
+	if (strcmp(argv[0], msg) == 0) {
+		puts(msg);
+		return EXIT_SUCCESS;
 	}
 
-	magic_syscall_stop_log();
+	(void) argc;
+	pid_t r = vfork();
+	if (r < 0)
+		err(EXIT_FAILURE, "vfork");
+
+	if (r == 0) {
+		/* In vfork child process */
+		_exit(EXIT_SUCCESS);
+	}
+
+	const char *line =
+	    "In original process, after first vfork\n";
+
+	assert(write(1, line, strlen(line)) == (ssize_t)strlen(line));
+
+	r = vfork();
+	if (r < 0)
+		err(EXIT_FAILURE, "vfork");
+
+	if (r == 0) {
+		/* In vfork child process again */
+		execve(argv[0], (char *[]) {msg, NULL}, (char *[]) {NULL});
+		err(EXIT_FAILURE, "execve returned");
+	}
+
+	line = "In original process, after second vfork\n";
+
+	assert(write(1, line, strlen(line)) == (ssize_t)strlen(line));
 
 	return EXIT_SUCCESS;
 }

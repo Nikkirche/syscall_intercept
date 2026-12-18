@@ -120,23 +120,7 @@ foreach(name ${asm_patterns_failing})
 	add_asm_test(${name} TRUE)
 endforeach()
 
-set(CHECK_LOG_COMMON_ARGS
-	-DMATCH_SCRIPT=${PROJECT_SOURCE_DIR}/utils/match.pl
-	-DEXPECT_SPURIOUS_SYSCALLS=${EXPECT_SPURIOUS_SYSCALLS}
-	-P ${CMAKE_CURRENT_SOURCE_DIR}/check_log.cmake)
-
-add_executable(fork_logging fork_logging.c)
-add_test(NAME "fork_logging"
-	COMMAND ${CMAKE_COMMAND}
-	-DTEST_EXTRA_PRELOAD=${TEST_EXTRA_PRELOAD}
-	-DTEST_NAME=logging
-	-DLIB_FILE=$<TARGET_FILE:syscall_intercept_shared>
-	-DTEST_PROG=$<TARGET_FILE:fork_logging>
-	-DTEST_PROG_ARG=${CMAKE_CURRENT_SOURCE_DIR}/fork_logging.c
-	-DHAS_SECOND_LOG=1
-	-DMATCH_FILE=${CMAKE_CURRENT_SOURCE_DIR}/libcintercept0.log.match
-	-DSECOND_MATCH_FILE=${CMAKE_CURRENT_SOURCE_DIR}/libcintercept0_child.log.match
-	${CHECK_LOG_COMMON_ARGS})
+add_executable(fork_test fork_test.c)
 
 add_library(hook_test_preload_o OBJECT hook_test_preload.c)
 
@@ -148,12 +132,9 @@ target_link_libraries(hook_test_preload_with_shared PRIVATE syscall_intercept_sh
 add_test(NAME "hook_with_shared"
 	COMMAND ${CMAKE_COMMAND}
 	-DTEST_EXTRA_PRELOAD=${TEST_EXTRA_PRELOAD}
-	-DTEST_NAME=hook
 	-DLIB_FILE=$<TARGET_FILE:hook_test_preload_with_shared>
 	-DTEST_PROG=$<TARGET_FILE:hook_test>
-	-DTEST_PROG_ARG=None
-	-DMATCH_FILE=${CMAKE_CURRENT_SOURCE_DIR}/libcintercept1.log.match
-	${CHECK_LOG_COMMON_ARGS})
+	-P ${CMAKE_CURRENT_SOURCE_DIR}/check.cmake)
 
 add_library(hook_test_preload_with_static SHARED
 	$<TARGET_OBJECTS:hook_test_preload_o>)
@@ -161,76 +142,18 @@ target_link_libraries(hook_test_preload_with_static PRIVATE syscall_intercept_st
 add_test(NAME "hook_with_static"
 	COMMAND ${CMAKE_COMMAND}
 	-DTEST_EXTRA_PRELOAD=${TEST_EXTRA_PRELOAD}
-	-DTEST_NAME=hook
 	-DLIB_FILE=$<TARGET_FILE:hook_test_preload_with_static>
 	-DTEST_PROG=$<TARGET_FILE:hook_test>
-	-DTEST_PROG_ARG=None
-	-DMATCH_FILE=${CMAKE_CURRENT_SOURCE_DIR}/libcintercept1.log.match
-	${CHECK_LOG_COMMON_ARGS})
-
+	-P ${CMAKE_CURRENT_SOURCE_DIR}/check.cmake)
 
 add_library(hook_test_clone_preload SHARED hook_test_clone_preload.c)
 target_link_libraries(hook_test_clone_preload PRIVATE syscall_intercept_shared)
 add_test(NAME "hook_clone"
 	COMMAND ${CMAKE_COMMAND}
 	-DTEST_EXTRA_PRELOAD=${TEST_EXTRA_PRELOAD}
-	-DTEST_NAME=hook_clone
 	-DLIB_FILE=$<TARGET_FILE:hook_test_clone_preload>
-	-DTEST_PROG=$<TARGET_FILE:fork_logging>
-	-DTEST_PROG_ARG=${CMAKE_CURRENT_SOURCE_DIR}/fork_logging.c
-	-DMATCH_FILE=${CMAKE_CURRENT_SOURCE_DIR}/libcintercept0.log.match
-	-DHAS_SECOND_LOG=1
-	-DSECOND_MATCH_FILE=${CMAKE_CURRENT_SOURCE_DIR}/libcintercept0_child.log.match
-	${CHECK_LOG_COMMON_ARGS})
-
-add_executable(filter_test filter_test.c)
-target_link_libraries(filter_test PRIVATE syscall_intercept_shared)
-
-add_test(NAME "filter_none"
-	COMMAND ${CMAKE_COMMAND}
-	-DTEST_EXTRA_PRELOAD=${TEST_EXTRA_PRELOAD}
-	-DTEST_PROG=$<TARGET_FILE:filter_test>
+	-DTEST_PROG=$<TARGET_FILE:fork_test>
 	-P ${CMAKE_CURRENT_SOURCE_DIR}/check.cmake)
-set_tests_properties("filter_none"
-	PROPERTIES PASS_REGULAR_EXPRESSION "hooked - allowed")
-
-add_test(NAME "filter_positive"
-	COMMAND ${CMAKE_COMMAND}
-	-DTEST_EXTRA_PRELOAD=${TEST_EXTRA_PRELOAD}
-	-DFILTER=$<TARGET_FILE_NAME:filter_test>
-	-DTEST_PROG=$<TARGET_FILE:filter_test>
-	-P ${CMAKE_CURRENT_SOURCE_DIR}/check.cmake)
-set_tests_properties("filter_positive"
-	PROPERTIES PASS_REGULAR_EXPRESSION "hooked - allowed")
-
-add_test(NAME "filter_negative"
-	COMMAND ${CMAKE_COMMAND}
-	-DTEST_EXTRA_PRELOAD=${TEST_EXTRA_PRELOAD}
-	-DFILTER=non_matching_filter
-	-DTEST_PROG=$<TARGET_FILE:filter_test>
-	-P ${CMAKE_CURRENT_SOURCE_DIR}/check.cmake)
-set_tests_properties("filter_negative"
-	PROPERTIES PASS_REGULAR_EXPRESSION "disallowed")
-
-# the filter is a substring of the executable name
-add_test(NAME "filter_negative_substring0"
-	COMMAND ${CMAKE_COMMAND}
-	-DTEST_EXTRA_PRELOAD=${TEST_EXTRA_PRELOAD}
-	-DFILTER_PLUS_ONECHAR=$<TARGET_FILE_NAME:filter_test>
-	-DTEST_PROG=$<TARGET_FILE:filter_test>
-	-P ${CMAKE_CURRENT_SOURCE_DIR}/check.cmake)
-set_tests_properties("filter_negative_substring0"
-	PROPERTIES PASS_REGULAR_EXPRESSION "disallowed")
-
-# the executable name is a substring of the filter
-add_test(NAME "filter_negative_substring1"
-	COMMAND ${CMAKE_COMMAND}
-	-DTEST_EXTRA_PRELOAD=${TEST_EXTRA_PRELOAD}
-	-DFILTER=A$<TARGET_FILE_NAME:filter_test>
-	-DTEST_PROG=$<TARGET_FILE:filter_test>
-	-P ${CMAKE_CURRENT_SOURCE_DIR}/check.cmake)
-set_tests_properties("filter_negative_substring1"
-	PROPERTIES PASS_REGULAR_EXPRESSION "disallowed")
 
 add_executable(test_clone_thread test_clone_thread.c)
 target_link_libraries(test_clone_thread PRIVATE ${CMAKE_THREAD_LIBS_INIT})
@@ -239,7 +162,6 @@ target_link_libraries(test_clone_thread_preload PRIVATE syscall_intercept_shared
 add_test(NAME "clone_thread"
 	COMMAND ${CMAKE_COMMAND}
 	-DTEST_EXTRA_PRELOAD=${TEST_EXTRA_PRELOAD}
-	-DFILTER=${test_clone_thread_filename}
 	-DTEST_PROG=$<TARGET_FILE:test_clone_thread>
 	-DLIB_FILE=$<TARGET_FILE:test_clone_thread_preload>
 	-P ${CMAKE_CURRENT_SOURCE_DIR}/check.cmake)
@@ -318,26 +240,12 @@ add_test(NAME "prog_no_pie_intercept_all"
 set_tests_properties("prog_no_pie_intercept_all"
 	PROPERTIES PASS_REGULAR_EXPRESSION "intercepted_call")
 
-add_executable(vfork_logging vfork_logging.c)
-add_test(NAME "vfork_logging"
+add_executable(vfork_test vfork_test.c)
+add_test(NAME "vfork_test"
 	COMMAND ${CMAKE_COMMAND}
 	-DTEST_EXTRA_PRELOAD=${TEST_EXTRA_PRELOAD}
-	-DTEST_PROG=$<TARGET_FILE:vfork_logging>
+	-DTEST_PROG=$<TARGET_FILE:vfork_test>
 	-DLIB_FILE=$<TARGET_FILE:syscall_intercept_shared>
-	-DMATCH_FILE=${CMAKE_CURRENT_SOURCE_DIR}/libcintercept2.log.match
-	-DTEST_NAME=vfork_logging
-	${CHECK_LOG_COMMON_ARGS})
-set_tests_properties("vfork_logging"
+	-P ${CMAKE_CURRENT_SOURCE_DIR}/check.cmake)
+set_tests_properties("vfork_test"
 	PROPERTIES PASS_REGULAR_EXPRESSION "in_child_created_using_vfork")
-
-
-add_executable(syscall_format syscall_format.c)
-target_link_libraries(syscall_format PRIVATE syscall_intercept_shared)
-add_test(NAME "syscall_format_logging"
-	COMMAND ${CMAKE_COMMAND}
-	-DTEST_EXTRA_PRELOAD=${TEST_EXTRA_PRELOAD}
-	-DTEST_PROG=$<TARGET_FILE:syscall_format>
-	-DLIB_FILE=
-	-DMATCH_FILE=${CMAKE_CURRENT_SOURCE_DIR}/syscall_format.log.match
-	-DTEST_NAME=syscall_format_logging
-	${CHECK_LOG_COMMON_ARGS})

@@ -84,17 +84,6 @@ syscall_error_code(long result)
 	return 0;
 }
 
-/*
- * The syscall intercepting library checks for the
- * INTERCEPT_HOOK_CMDLINE_FILTER environment variable, with which one can
- * control in which processes interception should actually happen.
- * If the library is loaded in this process, but syscall interception
- * is not allowed, the syscall_hook_in_process_allowed function returns zero,
- * otherwise, it returns one. The user of the library can use it to notice
- * such situations, where the code is loaded, but no syscall will be hooked.
- */
-int syscall_hook_in_process_allowed(void);
-
 #ifdef __cplusplus
 }
 #endif

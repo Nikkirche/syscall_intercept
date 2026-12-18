@@ -38,5 +38,4 @@ int main()
 {
 	intercept_hook_point = nullptr;
 	(void) syscall_no_intercept(0);
-	(void) syscall_hook_in_process_allowed();
 }

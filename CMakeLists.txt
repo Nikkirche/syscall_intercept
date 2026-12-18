@@ -67,16 +67,12 @@ include(GNUInstallDirs)
 include(cmake/toolchain_features.cmake)
 include(CheckLanguage)
 
-# main source files - intentionally excluding src/cmdline_filter.c
 set(SOURCES_C
 	src/disasm_wrapper.c
 	src/intercept.c
 	src/intercept_desc.c
-	src/intercept_log.c
 	src/intercept_util.c
-	src/patcher.c
-	src/magic_syscalls.c
-	src/syscall_formats.c)
+	src/patcher.c)
 
 set(SOURCES_ASM
 	src/intercept_template.S
@@ -89,14 +85,9 @@ link_directories(${capstone_LIBRARY_DIRS})
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-# Main object files of the library, the entry point in entry.c
-# is only built into the final libraries. This way, testing code
-# can use the internal interface of the libraries (linking
-# with syscall_intercept_base instead of the actual lib ), without
-# the library trying to hotpatch libc every time.
+# Keep the constructor out of asm_pattern, which patches its own fixtures.
 add_library(syscall_intercept_base_c OBJECT ${SOURCES_C})
 add_library(syscall_intercept_base_asm OBJECT ${SOURCES_ASM})
-add_library(syscall_intercept_base_clf OBJECT src/cmdline_filter.c)
 
 if(HAS_NOUNUSEDARG)
 	target_compile_options(syscall_intercept_base_asm BEFORE
@@ -106,10 +97,9 @@ endif()
 set_property(TARGET syscall_intercept_base_c
 	APPEND PROPERTY COMPILE_FLAGS ${capstone_CFLAGS})
 
-add_library(syscall_intercept_unscoped STATIC
+add_library(syscall_intercept_unscoped STATIC src/entry.c
 		$<TARGET_OBJECTS:syscall_intercept_base_c>
-		$<TARGET_OBJECTS:syscall_intercept_base_asm>
-		$<TARGET_OBJECTS:syscall_intercept_base_clf>)
+		$<TARGET_OBJECTS:syscall_intercept_base_asm>)
 
 set(syscall_intercept_unscoped_a $<TARGET_FILE:syscall_intercept_unscoped>)
 

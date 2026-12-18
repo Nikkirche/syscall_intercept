@@ -90,7 +90,6 @@ static void
 add_text_info(struct intercept_desc *desc, const Elf64_Shdr *header,
 		Elf64_Half index)
 {
-	desc->text_offset = header->sh_offset;
 	desc->text_start = desc->base_addr + header->sh_addr;
 	desc->text_end = desc->text_start + header->sh_size - 1;
 	desc->text_section_index = index;
@@ -519,18 +518,10 @@ crawl_text(struct intercept_desc *desc)
 		if (has_prevs >= 1 && prevs[2].is_syscall) {
 			struct patch_desc *patch = add_new_patch(desc);
 
-			patch->containing_lib_path = desc->path;
 			patch->preceding_ins_2 = prevs[0];
 			patch->preceding_ins = prevs[1];
 			patch->following_ins = result;
 			patch->syscall_addr = code - SYSCALL_INS_SIZE;
-
-			ptrdiff_t syscall_offset = patch->syscall_addr -
-			    (desc->text_start - desc->text_offset);
-
-			assert(syscall_offset >= 0);
-
-			patch->syscall_offset = (unsigned long)syscall_offset;
 		}
 
 		prevs[0] = prevs[1];

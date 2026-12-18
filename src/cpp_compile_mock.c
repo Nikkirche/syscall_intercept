@@ -53,9 +53,3 @@ syscall_no_intercept(long syscall_number, ...)
 	(void) syscall_number;
 	return 0;
 }
-
-int
-syscall_hook_in_process_allowed(void)
-{
-	return 0;
-}

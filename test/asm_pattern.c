@@ -46,8 +46,6 @@
 #include <dlfcn.h>
 #include <string.h>
 
-#include "libsyscall_intercept_hook_point.h"
-
 #include "intercept.h"
 
 /*
@@ -233,19 +231,4 @@ main(int argc, char **argv)
 	}
 
 	return exit_code;
-}
-
-/*
- * syscall_hook_in_process_allowed - this symbol must be provided to
- * be able to link with syscall_intercept's objects (other then the one
- * created from cmdline_filter.c).
- * This symbol is referenced from intercept.c,
- * defined once in cmdline_filter.c, and defined here as well.
- *
- * Note: this function is actually never called in this test.
- */
-int
-syscall_hook_in_process_allowed(void)
-{
-	return 0;
 }

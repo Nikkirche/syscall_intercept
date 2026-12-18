@@ -39,31 +39,20 @@
 #endif
 
 #include <assert.h>
-#include <stdint.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <syscall.h>
-#include <string.h>
-
-#include "magic_syscalls.h"
 
 #include "hook_test_data.h"
 
 int
-main(int argc, char *argv[])
+main(void)
 {
-	if (argc < 3)
-		return EXIT_FAILURE;
-
-	magic_syscall_start_log(argv[2], "1");
-
 	assert(write(hook_test_fd, dummy_data, sizeof(dummy_data)) ==
 	    hook_test_dummy_return_value);
 	assert(write(hook_test_fd, "thing", 4) == -1);
 	assert(write(hook_test_fd, dummy_data, sizeof(dummy_data)) ==
 	    hook_test_dummy_return_value);
-
-	magic_syscall_stop_log();
 
 	return EXIT_SUCCESS;
 }

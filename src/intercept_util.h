@@ -35,8 +35,6 @@
 
 #include <stddef.h>
 
-#define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
-
 /*
  * syscall_no_intercept - syscall without interception
  *
@@ -82,12 +80,5 @@ long xlseek(long fd, unsigned long off, int whence);
  * Always succeeds reading size bytes returns - aborts the process on failure.
  */
 void xread(long fd, void *buffer, size_t size);
-
-/*
- * strerror_no_intercept - returns a pointer to a C string associated with
- * an errno value.
- * Does not go through libc, MT-safe, signal-safe, never returns NULL.
- */
-const char *strerror_no_intercept(long errnum);
 
 #endif

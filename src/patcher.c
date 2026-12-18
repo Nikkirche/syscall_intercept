@@ -70,15 +70,12 @@
 
 #include "intercept.h"
 #include "intercept_util.h"
-#include "intercept_log.h"
 
 #include <assert.h>
 #include <stdint.h>
 #include <syscall.h>
 #include <sys/mman.h>
 #include <string.h>
-
-#include <stdio.h>
 
 /* The size of a trampoline jump, jmp instruction + pointer */
 enum { TRAMPOLINE_SIZE = 6 + 8 };
@@ -472,16 +469,10 @@ create_patch_wrappers(struct intercept_desc *desc, unsigned char **dst)
 			 * Otherwise give up
 			 */
 			if (length < JUMP_INS_SIZE) {
-				char buffer[0x1000];
-
-				int l = snprintf(buffer, sizeof(buffer),
-					"unintercepted syscall at: %s 0x%lx\n",
-					desc->path,
-					patch->syscall_offset);
-
-				intercept_log(buffer, (size_t)l);
+				debug_dump("unintercepted syscall at: %s %p\n",
+				    desc->path, (void *)patch->syscall_addr);
 				xabort("not enough space for patching"
-				    " around syscal");
+				    " around syscall");
 			}
 		}
 

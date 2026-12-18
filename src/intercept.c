@@ -55,11 +55,9 @@
 #include <linux/sched.h>
 
 #include "intercept.h"
-#include "intercept_log.h"
 #include "intercept_util.h"
 #include "libsyscall_intercept_hook_point.h"
 #include "disasm_wrapper.h"
-#include "magic_syscalls.h"
 
 int (*intercept_hook_point)(long syscall_number,
 			long arg0, long arg1,
@@ -99,8 +97,6 @@ debug_dump(const char *fmt, ...)
 
 	syscall_no_intercept(SYS_write, 2, buf, len);
 }
-
-static void log_header(void);
 
 void __attribute__((noreturn)) xlongjmp(long rip, long rsp, long rax);
 
@@ -432,8 +428,6 @@ analyze_object(struct dl_phdr_info *info, size_t size, void *data)
 	return 0;
 }
 
-const char *cmdline;
-
 static unsigned char asm_wrapper_space[0x100000];
 static unsigned char *next_asm_wrapper_space = asm_wrapper_space + PAGE_SIZE;
 
@@ -466,27 +460,13 @@ mprotect_asm_wrappers(void)
  * is described. Upon startup, this routine looks for libc, and libpthread.
  * If these libraries are found in the process's address space, they are
  * patched.
- *
- * This is init routine of syscall_intercept. This library constructor
- * must be in a TU which also contains public symbols, otherwise linkers
- * might just get rid of the whole object file containing it, when linking
- * statically with libsyscall_intercept.
  */
-static __attribute__((constructor)) void
-intercept(int argc, char **argv)
+void
+intercept(void)
 {
-	(void) argc;
-	cmdline = argv[0];
-
-	if (!syscall_hook_in_process_allowed())
-		return;
-
 	vdso_addr = (void *)(uintptr_t)getauxval(AT_SYSINFO_EHDR);
 	debug_dumps_on = getenv("INTERCEPT_DEBUG_DUMP") != NULL;
 	patch_all_objs = (getenv("INTERCEPT_ALL_OBJS") != NULL);
-	intercept_setup_log(getenv("INTERCEPT_LOG"),
-			getenv("INTERCEPT_LOG_TRUNC"));
-	log_header();
 	init_patcher();
 
 	dl_iterate_phdr(analyze_object, NULL);
@@ -502,24 +482,6 @@ intercept(int argc, char **argv)
 	mprotect_asm_wrappers();
 	for (unsigned i = 0; i < objs_count; ++i)
 		activate_patches(objs + i);
-}
-
-/*
- * log_header - part of logging
- * This routine outputs some potentially useful information into the log
- * file, which can be very useful during development.
- */
-static void
-log_header(void)
-{
-	static const char self_decoder[] =
-		"tempfile=$(mktemp) ; tempfile2=$(mktemp) ; "
-		"grep \"^/\" $0 | cut -d \" \" -f 1,2 | "
-		"sed \"s/^/addr2line -p -f -e /\" > $tempfile ; "
-		"{ echo ; . $tempfile ; echo ; } > $tempfile2 ; "
-		"paste $tempfile2 $0 ; exit 0\n";
-
-	intercept_log(self_decoder, sizeof(self_decoder) - 1);
 }
 
 /*
@@ -607,31 +569,6 @@ get_syscall_in_context(struct context *context, struct syscall_desc *sys)
  * This is the function called from the asm wrappers,
  * forwarding the syscall parameters to a hook function
  * if one is present.
- *
- * Arguments:
- * nr, arg0 - arg 5 -- syscall number
- *
- * For logging ( debugging, validating ):
- *
- * syscall_offset -- the offset of the original syscall
- *  instruction in the shared object
- * libpath -- the path of the .so being intercepted,
- *  e.g.: "/usr/lib/libc.so.6"
- *
- * For returning to libc:
- * return_to_asm_wrapper_syscall, return_to_asm_wrapper -- the
- *  address to jump to, when this function is done. The function
- *  is called with a faked return address on the stack ( to aid
- *  stack unwinding ). So, instead of just returning from this
- *  function, one must jump to one of these addresses. The first
- *  one triggers the execution of the syscall after restoring all
- *  registers, and before actually jumping back to the subject library.
- *
- * clone_wrapper -- the address to call in the special case of thread
- *  creation using clone.
- *
- * rsp_in_asm_wrapper -- the stack pointer to restore after returning
- *  from this function.
  */
 struct wrapper_ret
 intercept_routine(struct context *context)
@@ -639,14 +576,8 @@ intercept_routine(struct context *context)
 	long result;
 	int forward_to_kernel = true;
 	struct syscall_desc desc;
-	struct patch_desc *patch = context->patch_desc;
 
 	get_syscall_in_context(context, &desc);
-
-	if (handle_magic_syscalls(&desc, &result) == 0)
-		return (struct wrapper_ret){.rax = result, .rdx = 1 };
-
-	intercept_log_syscall(patch, &desc, UNKNOWN, 0);
 
 	if (intercept_hook_point != NULL)
 		forward_to_kernel = intercept_hook_point(desc.nr,
@@ -696,8 +627,6 @@ intercept_routine(struct context *context)
 					desc.args[4],
 					desc.args[5]);
 	}
-
-	intercept_log_syscall(patch, &desc, KNOWN, result);
 
 	return (struct wrapper_ret){ .rax = result, .rdx = 1 };
 }

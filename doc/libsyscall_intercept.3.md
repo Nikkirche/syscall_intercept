@@ -115,28 +115,10 @@ if (syscall_error_code(fd) != 0)
 ```
 
 # ENVIRONMENT VARIABLES #
-Three environment variables control the operation of the library:
+Set *INTERCEPT_ALL_OBJS* to attempt patching all eligible objects loaded
+at startup. By default, only libc and libpthread are patched.
 
-*INTERCEPT_LOG* -- when set, the library logs each syscall intercepted
-to a file. If it ends with "-" the path of the file is formed by appending
-a process id to the value provided in the environment variable.
-E.g.: initializing the library in a process with pid 123 when the
-INTERCEPT_LOG is set to "intercept.log-" will result in a log file named
-intercept.log-123.
-
-*INTERCEPT_LOG_TRUNC -- when set to 0, the log file from INTERCEPT_LOG
-is not truncated.
-
-*INTERCEPT_HOOK_CMDLINE_FILTER* -- when set, the library
-checks the contents of the /proc/self/cmdline file.
-Hotpatching, and syscall intercepting is only done, if the
-last component of the first zero terminated string in
-/proc/self/cmdline matches the string provided
-in the environment variable. This can also be queried
-by the user of the library:
-```c
-int syscall_hook_in_process_allowed(void);
-```
+Set *INTERCEPT_DEBUG_DUMP* to print patching diagnostics to standard error.
 
 # EXAMPLE #
 

@@ -126,24 +126,13 @@ jumping back to the intercepted code, once everything is done.
 
 ### The attack of the clones ###
 
-  Following a clone syscall, the execution of a program might continue with
-a different stack pointer (e.g. after creating a new thread). This poses a problem
-when such a syscall is executed in the [intercept_routine](intercept.c#L650),
-which is a C function. This function would attempt to log the result of the syscall,
-then proceed to return to the calling side, which involves restoring the saved
-registers. But the saved registers would be restored from a location
-relative to the stack pointer. The result would be reading unspecified values
-form the new stack location, and very likely a page fault.
-  To avoid this problem, this sort of clone syscall is not executed in the C
-function. Instead, the C function returns without executing the syscall, and
-of course without logging its result. It asks the assembly wrapper code to
-execute the syscall in its original context - which means first restoring all
-the registers, and then executing the syscall instead of returning to the caller
-site. At this point, no stack is used (all registers are already restored), so
-the syscall's modification of the stack pointer is not relevant. The process is
-as follows:
+  A clone syscall can return in the child with a new stack pointer. If
+[intercept_routine](intercept.c#L574) executed it directly, the child would
+try to restore the saved registers and return address from the new stack.
+Instead, the assembly wrapper restores the registers before executing the
+syscall. The sequence is as follows:
 
-  1) The C intercept_routine [indicates](intercept.c#L646) this
+  1) The C intercept_routine [indicates](intercept.c#L610) this
      special case to the asm wrappers, by returning 2 in the rdx register.
      The register RDX is used because the C ABI allows return two values
      (a struct) in RAX and RDX. Normally RAX is used as the return value of
@@ -159,18 +148,10 @@ as follows:
      context i.e.: when all relevant registers, including the stack pointer are
      as they were in the intercepted object.
 
-  The result of a successfull clone with a new stack pointer is the threads
-executing simultaneously with their stack pointers pointing to different
-addresses. But before returning to the intercepted library, it is useful to
-notify the client of libsyscall_intercept about the result of the syscall,
-and/or to log this result. To do this, the assembly wrappers go through the
-process of saving registers, and calling a C function once again, simply by
-jumping to back to the beginning of the wrapper code in
-[intercept_template.s](intercept_template.s#L107). One difference in
-this is case that the value of RAX is not a syscall number, but the result
-of a clone syscall. Of course the hooking code would be able to figure this
-out on its own, by just examining the value of RAX, so it is indicated by
-calling a different C function: [intercept_routine_post_clone](intercept.c#L670).
+  After the syscall, the assembly wrapper saves registers on the current
+stack and calls [intercept_routine_post_clone](intercept.c#L640). The child
+callback runs when RAX is zero. Otherwise the parent callback receives the
+raw syscall result, including any error.
 Which function to call is controlled by another value passed in RCX, as seen in
 the branch in [intercept_wrapper.s](intercept_wrapper.s#L165).
 

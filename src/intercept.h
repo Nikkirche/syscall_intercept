@@ -81,11 +81,6 @@ struct patch_desc {
 	/* the original syscall instruction */
 	unsigned char *syscall_addr;
 
-	const char *containing_lib_path;
-
-	/* the offset of the original syscall instruction */
-	unsigned long syscall_offset;
-
 	/* the new asm wrapper created */
 	unsigned char *asm_wrapper;
 
@@ -162,9 +157,6 @@ struct intercept_desc {
 	struct section_list symbol_tables;
 	struct section_list rela_tables;
 
-	/* Where the text starts inside the shared object */
-	unsigned long text_offset;
-
 	/*
 	 * Where the text starts and ends in the virtual memory seen by the
 	 * current process.
@@ -215,7 +207,7 @@ bool is_overwritable_nop(const struct intercept_disasm_result *ins);
 
 void create_jump(unsigned char opcode, unsigned char *from, void *to);
 
-extern const char *cmdline;
+void intercept(void);
 
 #define PAGE_SIZE ((size_t)0x1000)
 
